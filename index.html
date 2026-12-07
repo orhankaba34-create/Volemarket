@@ -1,63 +1,42 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VoleMarket • Pi Testnet</title>
-<script src="https://sdk.minepi.com/pi-sdk.js"></script>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f7f3fc;color:#28183d;font:16px system-ui,sans-serif}header{background:#30134f;color:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header strong{font-size:24px;color:#ffd36b}button,input,select,textarea{font:inherit}button{border:0;border-radius:12px;padding:12px 16px;background:#ffd36b;color:#32184d;font-weight:700;cursor:pointer}button:disabled{opacity:.6}main{max-width:1050px;margin:auto;padding:18px}.hero{background:linear-gradient(120deg,#45216e,#7136a0);color:white;border-radius:22px;padding:28px;margin-bottom:20px}.hero h1{font-size:clamp(28px,5vw,44px);margin:10px 0}.tag{font-size:12px;letter-spacing:2px;color:#ffda80;font-weight:bold}.search{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}input,select,textarea{background:white;border:1px solid #cfc2df;border-radius:12px;padding:12px;min-width:0;width:100%;color:#28183d}#search{flex:1 1 220px}.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{background:white;border:1px solid #ded2eb}.chips .active{background:#51257a;color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}.item{background:white;border:1px solid #e5dcef;border-radius:17px;overflow:hidden}.photo{height:150px;background:#eee3fa;display:grid;place-items:center;font-size:65px}.photo img{width:100%;height:100%;object-fit:cover}.info{padding:15px}.info h3{margin:5px 0;overflow-wrap:anywhere}.price{font-size:23px;color:#603294;font-weight:800}.muted{color:#6c607d;font-size:13px;overflow-wrap:anywhere}dialog{width:min(94%,500px);max-height:90%;border:0;border-radius:20px;padding:22px;color:#28183d}dialog::backdrop{background:#190c2ab0}label{display:block;margin:12px 0;font-weight:600}label input,label select,label textarea{margin-top:5px}footer{text-align:center;padding:24px;color:#675977;font-size:13px}.secondary{background:#e9dff5}.row{display:flex;gap:8px;flex-wrap:wrap}#notice{font-size:13px;margin:12px 0}.desc{white-space:pre-wrap;overflow-wrap:anywhere}.item button{width:100%}button:focus-visible,input:focus-visible{outline:3px solid #8c53ca;outline-offset:2px}
-</style></head><body>
-<header><strong>◈ VoleMarket</strong><button id="login">Sign in with Pi</button><span id="account" role="status">Guest</span></header>
-<main><section class="hero"><div class="tag">PI TESTNET • MARKETPLACE</div><h1>Discover. Trade. Connect.</h1><p>Explore a marketplace built for Pioneers.</p><button id="add">＋ Create listing</button></section>
-<p class="muted">Testnet prototype • Demo listings and device-only storage • No real payments.</p><div id="notice" role="status"></div>
-<div class="search"><input id="search" type="search" placeholder="Search products…" aria-label="Search products"><button id="clear" class="secondary">Clear</button></div><div class="chips" id="categories"></div><h2 id="heading">Explore listings</h2><div id="items" class="grid"></div></main>
-<footer>VoleMarket • Independent Testnet prototype • Not affiliated with Pi Core Team<br>Never enter wallet passphrases here. No payments or transactions.</footer>
-<dialog id="formDialog"><form id="listing"><h2>Create listing</h2><p class="muted">Saved only on this device. Sign in with Pi or use a guest demo listing.</p><label>Product title<input name="title" required maxlength="80"></label><label>Category<select name="category" id="category" required></select></label><label>Test price (π)<input name="price" type="number" min="0.01" max="1000000" step="0.01" required></label><label>Description<textarea name="description" required maxlength="500" rows="3"></textarea></label><label>Photo (optional, max 2 MB)<input name="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="row"><button type="submit">Save listing</button><button type="button" class="secondary" id="cancel">Cancel</button></div><p id="formError" role="alert"></p></form></dialog>
-<dialog id="detail"><div id="detailBody"></div><button class="secondary" id="closeDetail">Close</button></dialog>
 <script>
-"use strict";
-const $=id=>document.getElementById(id), cats=['Electronics','Fashion','Home','Vehicles','Other'], icons=['📱','👟','🪴','🚲','📦'];
-const demos=[{id:'d1',title:'Wireless headphones',category:'Electronics',price:12,description:'Example listing for testing the marketplace.',seller:'Demo seller',demo:true},{id:'d2',title:'Everyday sneakers',category:'Fashion',price:18,description:'Sample product, not for sale.',seller:'Demo seller',demo:true},{id:'d3',title:'Ceramic plant pot',category:'Home',price:5,description:'Sample product, not for sale.',seller:'Demo seller',demo:true},{id:'d4',title:'City bicycle',category:'Vehicles',price:65,description:'Sample product, not for sale.',seller:'Demo seller',demo:true}];
-let local=[],user=null,active='All',initialized=false;const key='volemarket-listings-v1';
-try{const parsed=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(parsed))local=parsed.filter(x=>x&&typeof x.title==='string'&&cats.includes(x.category)&&Number.isFinite(x.price))}catch(e){}
-function node(tag,value,cls){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n}
-function photo(p){const n=node('div',undefined,'photo');if(p.photo&&/^data:image\/(png|jpeg|webp);base64,/.test(p.photo)){const img=document.createElement('img');img.src=p.photo;img.alt=p.title;n.append(img)}else n.textContent=icons[cats.indexOf(p.category)]||'📦';return n}
-function render(){const q=$('search').value.trim().toLowerCase();$('categories').replaceChildren();['All',...cats].forEach(c=>{const b=node('button',c,c===active?'active':'');b.onclick=()=>{active=c;render()};$('categories').append(b)});const hits=[...local,...demos].filter(p=>(active==='All'||p.category===active)&&[p.title,p.description,p.category].join(' ').toLowerCase().includes(q));$('heading').textContent='Explore listings ('+hits.length+')';$('items').replaceChildren();if(!hits.length)$('items').append(node('p','No matching listings.'));hits.forEach(p=>{const card=node('article',undefined,'item'), info=node('div',undefined,'info');info.append(node('div',p.demo?'DEMO • '+p.category:p.category,'muted'),node('h3',p.title),node('div',p.price+' π','price'),node('p','Seller: '+p.seller,'muted'));const b=node('button','View details');b.onclick=()=>{const d=$('detailBody');d.replaceChildren(photo(p),node('h2',p.title),node('div',p.price+' π • Test price','price'),node('p',p.description,'desc'),node('p','Seller: '+p.seller,'muted'),node('p','No checkout or real payments in this prototype.'));$('detail').showModal()};info.append(b);card.append(photo(p),info);$('items').append(card)})}
-$('search').oninput=render;$('clear').onclick=()=>{$('search').value='';active='All';render()};cats.forEach(c=>{const o=node('option',c);o.value=c;$('category').append(o)});
-$('login').onclick=async()=>{const b=$('login');b.disabled=true;try{if(!window.Pi)throw Error('SDK not available');if(!initialized){window.Pi.init({version:'2.0',sandbox:false});initialized=true}const a=await window.Pi.authenticate(['username'],()=>{});if(!a.user||!a.user.username)throw Error('No username');user=a.user.username;$('account').textContent='@'+user;b.textContent='Connected';$('notice').textContent='Signed in for this session (client-side Testnet demo).'}catch(e){$('notice').textContent='Pi sign-in unavailable. Open the registered Testnet URL in Pi Browser and try again.';b.disabled=false}};
-$('add').onclick=()=>{$('formError').textContent='';$('formDialog').showModal()};$('cancel').onclick=()=>$('formDialog').close();$('closeDetail').onclick=()=>$('detail').close();
-$('listing').onsubmit=async e=>{e.preventDefault();const form=e.target, data=new FormData(form), f=data.get('photo'), title=String(data.get('title')).trim(), description=String(data.get('description')).trim(), price=Number(data.get('price')), category=String(data.get('category'));const btn=form.querySelector('[type=submit]');btn.disabled=true;try{if(!title||!description||!cats.includes(category)||!Number.isFinite(price)||price<.01||price>1000000)throw Error('Please enter valid listing details.');let image='';if(f&&f.size){if(f.size>2097152||!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error('Use a PNG, JPEG or WebP under 2 MB.');image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Photo could not be read.'));r.readAsDataURL(f)})}const next=[{id:Date.now().toString(36),title,description,price,category,seller:user||'Guest demo',photo:image},...local];try{localStorage.setItem(key,JSON.stringify(next))}catch(e){throw Error('Device storage is full or blocked. Try a smaller photo.')}local=next;form.reset();$('formDialog').close();active='All';$('search').value='';render();$('notice').textContent='Listing saved on this device.'}catch(e){$('formError').textContent=e.message}finally{btn.disabled=false}};
-render();
-</script></body></html>
+const loginButton = document.getElementById('login');
 
-<script>
-document.getElementById('login').onclick = async function () {
-  const b = this;
-  if (b.disabled || user) return;
-  b.disabled = true;
-  b.textContent = 'Connecting...';
-  let timer;
+try {
+  if (window.Pi && !initialized) {
+    Pi.init({version: '2.0'});
+    initialized = true;
+  }
+} catch (e) {
+  $('notice').textContent = 'Pi SDK initialization failed.';
+}
+
+loginButton.onclick = async function () {
+  if (user) return;
+  this.disabled = true;
+  this.textContent = 'Connecting...';
+
   try {
-    if (!window.Pi) throw new Error('SDK not loaded');
     if (!initialized) {
-      Pi.init({version:'2.0', sandbox:false});
-      initialized = true;
+      throw new Error('Open in Pi Browser');
     }
-    const a = await Promise.race([
-      Pi.authenticate(['username'], () => {}),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Pi response timeout')), 30000);
-      })
-    ]);
-    if (!a.user?.username) throw new Error('Username missing');
-    user = a.user.username;
+
+    const auth = await Pi.authenticate(
+      ['username'],
+      function () {}
+    );
+
+    if (!auth.user || !auth.user.username) {
+      throw new Error('Username missing');
+    }
+
+    user = auth.user.username;
     $('account').textContent = '@' + user;
-    b.textContent = 'Connected';
-    $('notice').textContent = 'Testnet demo login successful.';
+    this.textContent = 'Connected';
+    $('notice').textContent = 'Testnet login successful.';
   } catch (e) {
-    $('notice').textContent = 'Login error: ' + (e.message || 'Authentication failed') + '. Reload to retry.';
-    b.textContent = 'Reload to retry';
-    b.disabled = false;
-    b.onclick = () => location.reload();
-  } finally {
-    clearTimeout(timer);
+    $('notice').textContent = e.message;
+    this.textContent = 'Sign in with Pi';
+    this.disabled = false;
   }
 };
 </script>
