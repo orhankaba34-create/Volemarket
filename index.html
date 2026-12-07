@@ -26,3 +26,38 @@ $('add').onclick=()=>{$('formError').textContent='';$('formDialog').showModal()}
 $('listing').onsubmit=async e=>{e.preventDefault();const form=e.target, data=new FormData(form), f=data.get('photo'), title=String(data.get('title')).trim(), description=String(data.get('description')).trim(), price=Number(data.get('price')), category=String(data.get('category'));const btn=form.querySelector('[type=submit]');btn.disabled=true;try{if(!title||!description||!cats.includes(category)||!Number.isFinite(price)||price<.01||price>1000000)throw Error('Please enter valid listing details.');let image='';if(f&&f.size){if(f.size>2097152||!['image/png','image/jpeg','image/webp'].includes(f.type))throw Error('Use a PNG, JPEG or WebP under 2 MB.');image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Photo could not be read.'));r.readAsDataURL(f)})}const next=[{id:Date.now().toString(36),title,description,price,category,seller:user||'Guest demo',photo:image},...local];try{localStorage.setItem(key,JSON.stringify(next))}catch(e){throw Error('Device storage is full or blocked. Try a smaller photo.')}local=next;form.reset();$('formDialog').close();active='All';$('search').value='';render();$('notice').textContent='Listing saved on this device.'}catch(e){$('formError').textContent=e.message}finally{btn.disabled=false}};
 render();
 </script></body></html>
+
+<script>
+document.getElementById('login').onclick = async function () {
+  const b = this;
+  if (b.disabled || user) return;
+  b.disabled = true;
+  b.textContent = 'Connecting...';
+  let timer;
+  try {
+    if (!window.Pi) throw new Error('SDK not loaded');
+    if (!initialized) {
+      Pi.init({version:'2.0', sandbox:false});
+      initialized = true;
+    }
+    const a = await Promise.race([
+      Pi.authenticate(['username'], () => {}),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Pi response timeout')), 30000);
+      })
+    ]);
+    if (!a.user?.username) throw new Error('Username missing');
+    user = a.user.username;
+    $('account').textContent = '@' + user;
+    b.textContent = 'Connected';
+    $('notice').textContent = 'Testnet demo login successful.';
+  } catch (e) {
+    $('notice').textContent = 'Login error: ' + (e.message || 'Authentication failed') + '. Reload to retry.';
+    b.textContent = 'Reload to retry';
+    b.disabled = false;
+    b.onclick = () => location.reload();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+</script>
